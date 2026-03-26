@@ -42,7 +42,7 @@ class StubOperatorRuntimeProvider implements AgentRuntimeProvider {
   private readonly createSessionDelay?: Promise<void>;
 
   constructor(
-    readonly kind: 'pi-agent-core' | 'codex' | 'claude',
+    readonly kind: 'pi-agent' | 'codex' | 'claude',
     toolModes: AgentToolMode[] = ['native', 'none'],
     options?: { createSessionDelay?: Promise<void> },
   ) {
@@ -250,7 +250,7 @@ function extractCodexMcpServerConfig(config: unknown): Record<string, unknown> |
 
 function createRuntimeResolver(
   provider: StubOperatorRuntimeProvider,
-  providerKind: 'pi-agent-core' | 'codex' | 'claude-code',
+  providerKind: 'pi-agent' | 'codex' | 'claude-code',
   model: unknown,
   toolMode: 'native' | 'mcp',
 ) {
@@ -259,7 +259,7 @@ function createRuntimeResolver(
     providerKind,
     model,
     toolMode,
-    getApiKey: providerKind === 'pi-agent-core' ? () => 'test-key' : undefined,
+    getApiKey: providerKind === 'pi-agent' ? () => 'test-key' : undefined,
   });
 }
 
@@ -359,7 +359,7 @@ describe('OperatorSessionManager', () => {
       { id: '1', name: 'Alpha', status: 'open' },
       { id: '2', name: 'Beta', status: 'done' },
     ];
-    const provider = new StubOperatorRuntimeProvider('pi-agent-core');
+    const provider = new StubOperatorRuntimeProvider('pi-agent');
     const manager = new OperatorSessionManager({
       workspace: handle.workspace,
       registry: createRegistry(handle, 'orders'),
@@ -367,7 +367,7 @@ describe('OperatorSessionManager', () => {
       runtimeStore: new RuntimeSessionStore(handle.workspace.getPlatformDb()),
       runtimeResolver: createRuntimeResolver(
         provider,
-        'pi-agent-core',
+        'pi-agent',
         { provider: 'anthropic', id: 'claude-sonnet-4-20250514' },
         'native',
       ),
@@ -393,7 +393,7 @@ describe('OperatorSessionManager', () => {
 
     const records: RecordRow[] = [{ id: '1', name: 'Alpha', status: 'open' }];
     const runtimeStore = new RuntimeSessionStore(handle.workspace.getPlatformDb());
-    const provider = new StubOperatorRuntimeProvider('pi-agent-core');
+    const provider = new StubOperatorRuntimeProvider('pi-agent');
     const config = {
       workspace: handle.workspace,
       agentDir: '/tmp/cozybase-operator-agent',
@@ -402,7 +402,7 @@ describe('OperatorSessionManager', () => {
       runtimeStore,
       runtimeResolver: createRuntimeResolver(
         provider,
-        'pi-agent-core',
+        'pi-agent',
         { provider: 'anthropic', id: 'claude-sonnet-4-20250514' },
         'native',
       ),
@@ -442,7 +442,7 @@ describe('OperatorSessionManager', () => {
     markAppPublished(handle, 'orders-b');
 
     const records: RecordRow[] = [];
-    const provider = new StubOperatorRuntimeProvider('pi-agent-core');
+    const provider = new StubOperatorRuntimeProvider('pi-agent');
     let currentModel = { provider: 'anthropic', id: 'claude-sonnet-4-20250514' };
 
     const manager = new OperatorSessionManager({
@@ -461,7 +461,7 @@ describe('OperatorSessionManager', () => {
       stablePlatformClient: createStablePlatformClient(records) as any,
       runtimeStore: new RuntimeSessionStore(handle.workspace.getPlatformDb()),
       runtimeResolver: () => ({
-        ...createRuntimeResolver(provider, 'pi-agent-core', currentModel, 'native')(),
+        ...createRuntimeResolver(provider, 'pi-agent', currentModel, 'native')(),
       }),
     });
 
@@ -581,7 +581,7 @@ describe('OperatorSessionManager', () => {
         return createStablePlatformClient([]).call(_target, path, options);
       },
     };
-    const provider = new StubOperatorRuntimeProvider('pi-agent-core');
+    const provider = new StubOperatorRuntimeProvider('pi-agent');
     const manager = new OperatorSessionManager({
       workspace: handle.workspace,
       registry: createRegistry(handle, 'orders'),
@@ -589,7 +589,7 @@ describe('OperatorSessionManager', () => {
       runtimeStore: new RuntimeSessionStore(handle.workspace.getPlatformDb()),
       runtimeResolver: createRuntimeResolver(
         provider,
-        'pi-agent-core',
+        'pi-agent',
         { provider: 'anthropic', id: 'claude-sonnet-4-20250514' },
         'native',
       ),

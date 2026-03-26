@@ -66,6 +66,22 @@ describe('resolveOperatorRuntime', () => {
     expect(runtime.model).toBe('claude-sonnet-4-6');
   });
 
+  test('loads pi-agent operator runtime provider and native model object', () => {
+    handle = createTestWorkspace();
+    handle.workspace.getPlatformRepo().settings.set('operator.agent_provider', 'pi-agent');
+    handle.workspace.getPlatformRepo().settings.set('operator.model', 'anthropic:claude-sonnet-4-20250514');
+
+    const runtime = resolveOperatorRuntime(handle.workspace, createProviderRegistry());
+
+    expect(runtime.providerKind).toBe('pi-agent');
+    expect(runtime.toolMode).toBe('native');
+    expect(runtime.getApiKey).toBeFunction();
+    expect(runtime.model).toMatchObject({
+      provider: 'anthropic',
+      id: 'claude-sonnet-4-20250514',
+    });
+  });
+
   test('ignores legacy workspace operator config', () => {
     handle = createTestWorkspace();
     handle.workspace.close();
@@ -147,7 +163,7 @@ operator:
 
 function createProviderRegistry(): AgentProviderRegistry {
   const registry = new AgentProviderRegistry();
-  registry.register(new StubRuntimeProvider('pi-agent-core', ['native', 'none']));
+  registry.register(new StubRuntimeProvider('pi-agent', ['native', 'none']));
   registry.register(new StubRuntimeProvider('codex', ['mcp', 'none']));
   registry.register(new StubRuntimeProvider('claude', ['mcp', 'none']));
   return registry;

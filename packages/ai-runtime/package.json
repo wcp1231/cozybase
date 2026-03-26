@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.2.63",
-    "@mariozechner/pi-agent-core": "^0.13.0",
+    "@cozybase/pi-agent": "workspace:*",
     "@openai/codex-sdk": "0.110.0"
   },
   "devDependencies": {
