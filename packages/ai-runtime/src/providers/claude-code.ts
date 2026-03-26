@@ -95,7 +95,7 @@ export class ClaudeCodeProvider implements AgentProvider, AgentRuntimeProvider {
     const providerOptions = (config.providerOptions ?? {}) as ClaudeCodeProviderOptions;
 
     const options: Options = {
-      model: config.model ?? 'claude-sonnet-4-6',
+      model: (config.model as string | undefined) ?? 'claude-sonnet-4-6',
       cwd: config.cwd,
       permissionMode: (providerOptions.permissionMode as Options['permissionMode']) ?? 'acceptEdits',
       settingSources: (providerOptions.settingSources as Options['settingSources']) ?? ['project'],

@@ -173,7 +173,6 @@ describe('Settings API (/api/v1/settings)', () => {
     expect(await res.json()).toMatchObject({
       data: {
         provider: 'codex',
-        modelProvider: null,
         model: 'gpt-5.4',
       },
     });
@@ -193,34 +192,12 @@ describe('Settings API (/api/v1/settings)', () => {
     expect(await putRes.json()).toMatchObject({
       data: {
         provider: 'codex',
-        modelProvider: null,
         model: 'gpt-5.4',
       },
     });
 
     expect(workspace.getPlatformRepo().settings.get('operator.agent_provider')).toBe('codex');
     expect(workspace.getPlatformRepo().settings.get('operator.model')).toBe('gpt-5.4');
-    expect(workspace.getPlatformRepo().settings.get('operator.model_provider')).toBeNull();
-  });
-
-  test('validates pi-agent-core operator model provider and model', async () => {
-    handle = createTestWorkspace();
-    const { app } = createServer(createTestConfig(handle.root));
-
-    const res = await app.request(
-      jsonReq('/api/v1/settings/operator-agent', 'PUT', {
-        provider: 'pi-agent-core',
-        modelProvider: 'invalid',
-        model: 'gpt-4o-mini',
-      }),
-    );
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({
-      error: {
-        code: 'INVALID_MODEL_PROVIDER',
-      },
-    });
   });
 
   test('returns the effective default cozybase provider and model when nothing is stored', async () => {
@@ -231,9 +208,8 @@ describe('Settings API (/api/v1/settings)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       data: {
-        provider: 'claude-code',
-        modelProvider: 'anthropic',
-        model: 'claude-sonnet-4-6',
+        provider: 'codex',
+        model: 'gpt-5.4',
       },
     });
   });
@@ -255,15 +231,13 @@ describe('Settings API (/api/v1/settings)', () => {
         operator: {
           data: {
             provider: 'codex',
-            modelProvider: null,
             model: 'gpt-5.4',
           },
         },
         cozybase: {
           data: {
-            provider: 'claude-code',
-            modelProvider: 'anthropic',
-            model: 'claude-sonnet-4-6',
+            provider: 'codex',
+            model: 'gpt-5.4',
           },
         },
       },
@@ -315,7 +289,6 @@ describe('Settings API (/api/v1/settings)', () => {
 
     workspace.getPlatformRepo().transaction(() => {
       workspace.getPlatformRepo().settings.set('cozybase_agent.agent_provider', 'claude-code');
-      workspace.getPlatformRepo().settings.set('cozybase_agent.model_provider', 'anthropic');
       workspace.getPlatformRepo().settings.set('cozybase_agent.model', 'claude-haiku');
     });
 
@@ -324,7 +297,6 @@ describe('Settings API (/api/v1/settings)', () => {
     expect(await res.json()).toMatchObject({
       data: {
         provider: 'claude-code',
-        modelProvider: 'anthropic',
         model: 'claude-sonnet-4-6',
       },
     });

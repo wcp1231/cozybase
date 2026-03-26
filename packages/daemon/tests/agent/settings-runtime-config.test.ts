@@ -150,15 +150,22 @@ mock.module('@cozybase/ai-runtime', () => {
         super('codex');
       }
     },
-    PiAgentCoreProvider: class {
-      kind = 'pi-agent-core';
+    PiAgentProvider: class {
+      kind = 'pi-agent';
       capabilities = {
         toolModes: ['native', 'none'],
         supportsResume: true,
-        supportsWorkingDirectory: false,
+        supportsWorkingDirectory: true,
         supportsContextTransform: true,
         supportsHistoryProjection: true,
       };
+      createQuery(config: any) {
+        capturedConfigs.push({ providerKind: 'pi-agent', config });
+        return new StubAgentQuery([
+          { type: 'conversation.run.started' },
+          { type: 'conversation.run.completed', sessionId: 'pi-agent-chat' },
+        ]);
+      }
       async createSession() {
         return {
           async prompt() {},

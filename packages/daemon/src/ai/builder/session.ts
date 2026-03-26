@@ -22,7 +22,7 @@ type ProviderOptionsFactory = (ctx: {
 export interface ChatSessionRuntimeConfig {
   agentProvider: AgentRuntimeProvider;
   providerKind: string;
-  model?: string;
+  model?: unknown;
   providerOptionsFactory?: ProviderOptionsFactory;
 }
 
@@ -118,14 +118,33 @@ export class ChatSession extends RuntimeAgentSession<ChatSessionRuntimeConfig> {
       mode: 'chat',
     });
 
-    return {
+    const toolMode = runtime.agentProvider.capabilities.toolModes.includes('mcp')
+      ? 'mcp' as const
+      : runtime.agentProvider.capabilities.toolModes.includes('native')
+        ? 'native' as const
+        : 'none' as const;
+
+    const sessionSpec: AgentSessionSpec = {
       systemPrompt: buildSystemPrompt(this.appSlug),
       model: runtime.model,
       cwd: this.config.agentDir,
-      toolMode: 'mcp',
-      mcpConfig: providerOptions,
+      toolMode,
       providerOptions,
     };
+
+    if (toolMode === 'mcp') {
+      sessionSpec.mcpConfig = providerOptions;
+    } else if (toolMode === 'native') {
+      const { createCodingTools, createGrepTool, createFindTool, createLsTool } = await import('@cozybase/pi-agent');
+      sessionSpec.nativeTools = [
+        ...createCodingTools(this.config.agentDir),
+        createGrepTool(this.config.agentDir),
+        createFindTool(this.config.agentDir),
+        createLsTool(this.config.agentDir),
+      ];
+    }
+
+    return sessionSpec;
   }
 
   protected beforePrompt(text: string): void {

@@ -54,6 +54,15 @@ function projectPiAgentCoreHistory(messages: unknown[]): StoredMessage[] {
         status: 'done',
         summary: extractToolResultContent((message as { content?: unknown }).content),
       });
+      continue;
+    }
+
+    // Handle pi-agent custom message types
+    if (role === 'compactionSummary') {
+      const summary = String((message as { summary?: unknown }).summary ?? '');
+      if (summary) {
+        history.push({ role: 'assistant', content: `[Context Summary]\n${summary}` });
+      }
     }
   }
 

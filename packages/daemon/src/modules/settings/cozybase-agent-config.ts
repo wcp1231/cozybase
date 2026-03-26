@@ -1,32 +1,34 @@
-export const VALID_COZYBASE_AGENT_PROVIDERS = ['claude-code', 'codex'] as const;
+import {
+  DEFAULT_PI_AGENT_MODEL,
+  DEFAULT_PI_AGENT_MODEL_PROVIDER,
+  formatPiAgentModel,
+  getPiAgentModelList,
+  isValidPiAgentModel,
+} from '@cozybase/pi-agent';
+
+export const VALID_COZYBASE_AGENT_PROVIDERS = ['claude-code', 'codex', 'pi-agent'] as const;
 
 export type CozyBaseAgentProviderKind = (typeof VALID_COZYBASE_AGENT_PROVIDERS)[number];
 
-export const VALID_COZYBASE_MODEL_PROVIDERS = ['anthropic', 'openai', 'google'] as const;
-
-export type CozyBaseModelProviderKind = (typeof VALID_COZYBASE_MODEL_PROVIDERS)[number];
-
-export const VALID_COZYBASE_MODELS: Record<CozyBaseAgentProviderKind, readonly string[]> = {
+const STATIC_COZYBASE_MODELS: Record<Exclude<CozyBaseAgentProviderKind, 'pi-agent'>, readonly string[]> = {
   'claude-code': ['claude-sonnet-4-6', 'claude-opus-4-6'],
   codex: ['gpt-5.4', 'gpt-5.3-codex'],
 };
 
 export const DEFAULT_COZYBASE_AGENT_PROVIDER: CozyBaseAgentProviderKind = 'codex';
-export const DEFAULT_COZYBASE_MODEL_PROVIDER: CozyBaseModelProviderKind = 'anthropic';
 export const DEFAULT_COZYBASE_MODEL = 'gpt-5.4';
+
+const DEFAULT_PI_AGENT_COMBINED = formatPiAgentModel(DEFAULT_PI_AGENT_MODEL_PROVIDER, DEFAULT_PI_AGENT_MODEL);
 
 export interface StoredCozyBaseAgentConfig {
   agentProvider?: string | null;
-  modelProvider?: string | null;
   model?: string | null;
   envAgentProvider?: string | null;
-  envModelProvider?: string | null;
   envModel?: string | null;
 }
 
 export interface EffectiveCozyBaseAgentConfig {
   agentProvider: CozyBaseAgentProviderKind;
-  modelProvider: CozyBaseModelProviderKind | null;
   model: string;
 }
 
@@ -46,29 +48,20 @@ export function normalizeCozyBaseAgentProvider(
   return null;
 }
 
-export function normalizeCozyBaseModelProvider(
-  value: string | null | undefined,
-): CozyBaseModelProviderKind | null {
-  const normalized = value?.trim().toLowerCase();
-  if (!normalized) {
-    return null;
-  }
-  if (VALID_COZYBASE_MODEL_PROVIDERS.includes(normalized as CozyBaseModelProviderKind)) {
-    return normalized as CozyBaseModelProviderKind;
-  }
-  return null;
-}
-
 export function getDefaultCozyBaseModel(provider: CozyBaseAgentProviderKind): string {
-  return VALID_COZYBASE_MODELS[provider][0] ?? DEFAULT_COZYBASE_MODEL;
+  if (provider === 'pi-agent') return DEFAULT_PI_AGENT_COMBINED;
+  return STATIC_COZYBASE_MODELS[provider][0] ?? DEFAULT_COZYBASE_MODEL;
 }
 
 export function isValidCozyBaseModelForProvider(
   provider: CozyBaseAgentProviderKind,
   model: string,
 ): boolean {
-  return VALID_COZYBASE_MODELS[provider].includes(
-    model as (typeof VALID_COZYBASE_MODELS)[CozyBaseAgentProviderKind][number],
+  if (provider === 'pi-agent') {
+    return isValidPiAgentModel(model);
+  }
+  return STATIC_COZYBASE_MODELS[provider].includes(
+    model as (typeof STATIC_COZYBASE_MODELS)[typeof provider][number],
   );
 }
 
@@ -79,16 +72,11 @@ export function resolveEffectiveCozyBaseAgentConfig(
     normalizeCozyBaseAgentProvider(params.agentProvider)
     ?? normalizeCozyBaseAgentProvider(params.envAgentProvider)
     ?? DEFAULT_COZYBASE_AGENT_PROVIDER;
-  const modelProvider =
-    normalizeCozyBaseModelProvider(params.modelProvider)
-    ?? normalizeCozyBaseModelProvider(params.envModelProvider)
-    ?? DEFAULT_COZYBASE_MODEL_PROVIDER;
   const candidateModel =
     firstNonEmpty(params.model, params.envModel) ?? getDefaultCozyBaseModel(provider);
 
   return {
     agentProvider: provider,
-    modelProvider,
     model: isValidCozyBaseModelForProvider(provider, candidateModel)
       ? candidateModel
       : getDefaultCozyBaseModel(provider),
@@ -96,10 +84,19 @@ export function resolveEffectiveCozyBaseAgentConfig(
 }
 
 export function getCozyBaseProviderMeta() {
+  const piModels = getPiAgentModelList();
+  const combined: string[] = [];
+  for (const [p, models] of Object.entries(piModels.modelsByProvider)) {
+    for (const m of models) {
+      combined.push(formatPiAgentModel(p, m));
+    }
+  }
   return {
     providers: VALID_COZYBASE_AGENT_PROVIDERS,
-    modelProviders: VALID_COZYBASE_MODEL_PROVIDERS,
-    models: VALID_COZYBASE_MODELS,
+    models: {
+      ...STATIC_COZYBASE_MODELS,
+      'pi-agent': combined,
+    } as Record<CozyBaseAgentProviderKind, readonly string[]>,
   };
 }
 

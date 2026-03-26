@@ -223,8 +223,8 @@ export interface AgentQueryConfig {
   systemPrompt?: string;
   /** Working directory for the agent. */
   cwd: string;
-  /** Model identifier (provider-specific). */
-  model?: string;
+  /** Model identifier or object (provider-specific). */
+  model?: unknown;
   /** Resume a previous session by ID. */
   resumeSessionId?: string | null;
   /** Provider-specific options (e.g. mcpServers, tools, allowedTools). */

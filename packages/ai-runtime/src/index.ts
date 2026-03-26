@@ -39,4 +39,4 @@ export { projectHistoryFromSnapshot } from './history-projection.js';
 export { QueryBackedRuntimeSession } from './runtime-session.js';
 export { ClaudeCodeProvider } from './providers/claude-code.js';
 export { CodexProvider } from './providers/codex.js';
-export { PiAgentCoreProvider } from './providers/pi-agent-core.js';
+export { PiAgentProvider } from './providers/pi-agent.js';

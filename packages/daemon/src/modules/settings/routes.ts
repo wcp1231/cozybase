@@ -3,8 +3,7 @@ import type { PlatformRepository } from '../../core/platform-repository';
 import { DAEMON_LOG_LEVELS, type DaemonLogLevel } from '../../core/daemon-logger';
 import { resolveDaemonLogFilePath } from '../../runtime-paths';
 import {
-  VALID_AGENT_PROVIDERS,
-  VALID_MODELS,
+  getBuilderProviderMeta,
   getDefaultAgentModel,
   isValidAgentProvider,
   isValidModelForProvider,
@@ -16,14 +15,12 @@ import {
   isValidOperatorModelForProvider,
   isValidPiAgentModel,
   normalizeOperatorAgentProvider,
-  normalizeOperatorModelProvider,
   resolveEffectiveOperatorAgentConfig,
 } from './operator-agent-config';
 import {
   getCozyBaseProviderMeta,
   getDefaultCozyBaseModel,
   normalizeCozyBaseAgentProvider,
-  normalizeCozyBaseModelProvider,
   resolveEffectiveCozyBaseAgentConfig,
   isValidCozyBaseModelForProvider,
 } from './cozybase-agent-config';
@@ -77,8 +74,8 @@ export function createSettingsRoutes(platformRepo: PlatformRepository) {
   app.put('/settings/agents', async (c) => {
     const body = await c.req.json<{
       builder?: { provider?: string; model?: string };
-      operator?: { provider?: string; modelProvider?: string | null; model?: string };
-      cozybase?: { provider?: string; modelProvider?: string | null; model?: string };
+      operator?: { provider?: string; model?: string };
+      cozybase?: { provider?: string; model?: string };
     }>();
 
     try {
@@ -125,7 +122,7 @@ export function createSettingsRoutes(platformRepo: PlatformRepository) {
   });
 
   app.put('/settings/operator-agent', async (c) => {
-    const body = await c.req.json<{ provider?: string; modelProvider?: string | null; model?: string }>();
+    const body = await c.req.json<{ provider?: string; model?: string }>();
     try {
       updateOperatorAgentSettings(platformRepo, body);
       return c.json(readOperatorAgentSettingsResponse(platformRepo));
@@ -142,7 +139,7 @@ export function createSettingsRoutes(platformRepo: PlatformRepository) {
   });
 
   app.put('/settings/cozybase-agent', async (c) => {
-    const body = await c.req.json<{ provider?: string; modelProvider?: string | null; model?: string }>();
+    const body = await c.req.json<{ provider?: string; model?: string }>();
     try {
       updateCozyBaseAgentSettings(platformRepo, body);
       return c.json(readCozyBaseAgentSettingsResponse(platformRepo));
@@ -240,7 +237,6 @@ function readAgentConfig(platformRepo: PlatformRepository) {
 function readOperatorAgentConfig(platformRepo: PlatformRepository) {
   return resolveEffectiveOperatorAgentConfig({
     agentProvider: platformRepo.settings.get('operator.agent_provider'),
-    modelProvider: platformRepo.settings.get('operator.model_provider'),
     model: platformRepo.settings.get('operator.model'),
   });
 }
@@ -248,10 +244,8 @@ function readOperatorAgentConfig(platformRepo: PlatformRepository) {
 function readCozyBaseAgentConfig(platformRepo: PlatformRepository) {
   return resolveEffectiveCozyBaseAgentConfig({
     agentProvider: platformRepo.settings.get('cozybase_agent.agent_provider'),
-    modelProvider: platformRepo.settings.get('cozybase_agent.model_provider'),
     model: platformRepo.settings.get('cozybase_agent.model'),
     envAgentProvider: process.env.COZYBASE_AGENT_PROVIDER,
-    envModelProvider: process.env.COZYBASE_AGENT_MODEL_PROVIDER,
     envModel: process.env.COZYBASE_AGENT_MODEL,
   });
 }
@@ -297,12 +291,13 @@ function updateBuilderAgentSettings(
   body: { provider?: string; model?: string },
 ) {
   const current = readAgentConfig(platformRepo);
+  const meta = getBuilderProviderMeta();
 
   if (body.provider !== undefined) {
     if (typeof body.provider !== 'string' || !isValidAgentProvider(body.provider)) {
       throw new SettingsValidationError(
         'INVALID_PROVIDER',
-        `Invalid provider. Must be one of: ${VALID_AGENT_PROVIDERS.join(', ')}`,
+        `Invalid provider. Must be one of: ${meta.providers.join(', ')}`,
       );
     }
   }
@@ -312,17 +307,19 @@ function updateBuilderAgentSettings(
   }
 
   const provider = body.provider ?? current.provider;
+  const providerChanged = provider !== current.provider;
+
   const model =
     body.model !== undefined
       ? body.model.trim()
-      : body.provider !== undefined && body.provider !== current.provider
+      : providerChanged
         ? getDefaultAgentModel(provider)
         : current.model;
 
   if (!model || !isValidModelForProvider(provider, model)) {
     throw new SettingsValidationError(
       'INVALID_MODEL',
-      `Invalid model for provider '${provider}'. Must be one of: ${VALID_MODELS[provider].join(', ')}`,
+      `Invalid model for provider '${provider}'.`,
     );
   }
 
@@ -334,7 +331,7 @@ function updateBuilderAgentSettings(
 
 function updateOperatorAgentSettings(
   platformRepo: PlatformRepository,
-  body: { provider?: string; modelProvider?: string | null; model?: string },
+  body: { provider?: string; model?: string },
 ) {
   const current = readOperatorAgentConfig(platformRepo);
 
@@ -346,29 +343,12 @@ function updateOperatorAgentSettings(
     );
   }
 
-  if (
-    body.modelProvider !== undefined &&
-    body.modelProvider !== null &&
-    !normalizeOperatorModelProvider(body.modelProvider)
-  ) {
-    const meta = getOperatorProviderMeta();
-    throw new SettingsValidationError(
-      'INVALID_MODEL_PROVIDER',
-      `Invalid model provider. Must be one of: ${meta.modelProviders.join(', ')}`,
-    );
-  }
-
   if (body.model !== undefined && typeof body.model !== 'string') {
     throw new SettingsValidationError('INVALID_MODEL', 'Model must be a non-empty string');
   }
 
   const provider = normalizeOperatorAgentProvider(body.provider) ?? current.agentProvider;
   const providerChanged = provider !== current.agentProvider;
-  const modelProvider =
-    provider === 'pi-agent-core'
-      ? normalizeOperatorModelProvider(body.modelProvider ?? undefined) ??
-        (providerChanged ? null : current.modelProvider)
-      : null;
   const candidateModel =
     body.model !== undefined
       ? body.model.trim()
@@ -376,18 +356,16 @@ function updateOperatorAgentSettings(
         ? getDefaultOperatorModel(provider)
         : current.model;
 
-  if (provider === 'pi-agent-core') {
-    const resolvedModelProvider = modelProvider ?? current.modelProvider ?? 'anthropic';
-    if (!candidateModel || !isValidPiAgentModel(resolvedModelProvider, candidateModel)) {
+  if (provider === 'pi-agent') {
+    if (!candidateModel || !isValidPiAgentModel(candidateModel)) {
       throw new SettingsValidationError(
         'INVALID_MODEL',
-        `Invalid model for provider '${provider}' and model provider '${resolvedModelProvider}'.`,
+        `Invalid model for provider '${provider}'.`,
       );
     }
 
     platformRepo.transaction(() => {
       platformRepo.settings.set('operator.agent_provider', provider);
-      platformRepo.settings.set('operator.model_provider', resolvedModelProvider);
       platformRepo.settings.set('operator.model', candidateModel);
     });
     return;
@@ -403,14 +381,13 @@ function updateOperatorAgentSettings(
 
   platformRepo.transaction(() => {
     platformRepo.settings.set('operator.agent_provider', provider);
-    platformRepo.settings.delete('operator.model_provider');
     platformRepo.settings.set('operator.model', candidateModel);
   });
 }
 
 function updateCozyBaseAgentSettings(
   platformRepo: PlatformRepository,
-  body: { provider?: string; modelProvider?: string | null; model?: string },
+  body: { provider?: string; model?: string },
 ) {
   const current = readCozyBaseAgentConfig(platformRepo);
 
@@ -422,31 +399,16 @@ function updateCozyBaseAgentSettings(
     );
   }
 
-  if (
-    body.modelProvider !== undefined &&
-    body.modelProvider !== null &&
-    !normalizeCozyBaseModelProvider(body.modelProvider)
-  ) {
-    const meta = getCozyBaseProviderMeta();
-    throw new SettingsValidationError(
-      'INVALID_MODEL_PROVIDER',
-      `Invalid model provider. Must be one of: ${meta.modelProviders.join(', ')}`,
-    );
-  }
-
   if (body.model !== undefined && typeof body.model !== 'string') {
     throw new SettingsValidationError('INVALID_MODEL', 'Model must be a non-empty string');
   }
 
   const provider = normalizeCozyBaseAgentProvider(body.provider) ?? current.agentProvider;
-  const modelProvider =
-    normalizeCozyBaseModelProvider(body.modelProvider ?? undefined)
-    ?? current.modelProvider
-    ?? 'anthropic';
+  const providerChanged = provider !== current.agentProvider;
   const candidateModel =
     body.model !== undefined
       ? body.model.trim()
-      : body.provider !== undefined && provider !== current.agentProvider
+      : providerChanged
         ? getDefaultCozyBaseModel(provider)
         : current.model;
 
@@ -460,7 +422,6 @@ function updateCozyBaseAgentSettings(
 
   platformRepo.transaction(() => {
     platformRepo.settings.set('cozybase_agent.agent_provider', provider);
-    platformRepo.settings.set('cozybase_agent.model_provider', modelProvider);
     platformRepo.settings.set('cozybase_agent.model', candidateModel);
   });
 }
@@ -469,25 +430,22 @@ function readBuilderAgentSettingsResponse(platformRepo: PlatformRepository) {
   const { provider, model } = readAgentConfig(platformRepo);
   return {
     data: { provider, model },
-    meta: {
-      providers: VALID_AGENT_PROVIDERS,
-      models: VALID_MODELS,
-    },
+    meta: getBuilderProviderMeta(),
   };
 }
 
 function readOperatorAgentSettingsResponse(platformRepo: PlatformRepository) {
-  const { agentProvider, modelProvider, model } = readOperatorAgentConfig(platformRepo);
+  const { agentProvider, model } = readOperatorAgentConfig(platformRepo);
   return {
-    data: { provider: agentProvider, modelProvider, model },
+    data: { provider: agentProvider, model },
     meta: getOperatorProviderMeta(),
   };
 }
 
 function readCozyBaseAgentSettingsResponse(platformRepo: PlatformRepository) {
-  const { agentProvider, modelProvider, model } = readCozyBaseAgentConfig(platformRepo);
+  const { agentProvider, model } = readCozyBaseAgentConfig(platformRepo);
   return {
-    data: { provider: agentProvider, modelProvider, model },
+    data: { provider: agentProvider, model },
     meta: getCozyBaseProviderMeta(),
   };
 }

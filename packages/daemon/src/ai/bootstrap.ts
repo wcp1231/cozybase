@@ -16,8 +16,15 @@ import {
   AgentProviderRegistry,
   ClaudeCodeProvider,
   CodexProvider,
-  PiAgentCoreProvider,
+  PiAgentProvider,
 } from '@cozybase/ai-runtime';
+import {
+  createPiAgentApiKeyResolver,
+  parsePiAgentModel,
+  DEFAULT_PI_AGENT_MODEL,
+  DEFAULT_PI_AGENT_MODEL_PROVIDER,
+  getPiAgentModel,
+} from '@cozybase/pi-agent';
 import type { AppRegistry, PlatformClient } from '@cozybase/runtime';
 import { LocalBackend } from './builder/local-backend';
 import { createCozybaseSdkMcpServer } from './builder/mcp-server';
@@ -110,7 +117,7 @@ export function bootstrapAi(deps: BootstrapAiDeps): BootstrapAiResult {
   const providerRegistry = new AgentProviderRegistry();
   providerRegistry.register(new ClaudeCodeProvider());
   providerRegistry.register(new CodexProvider());
-  providerRegistry.register(new PiAgentCoreProvider());
+  providerRegistry.register(new PiAgentProvider());
 
   const codexApprovalPolicy = process.env.COZYBASE_CODEX_APPROVAL_POLICY ?? 'never';
   const codexSandboxMode = process.env.COZYBASE_CODEX_SANDBOX_MODE ?? 'workspace-write';
@@ -118,6 +125,10 @@ export function bootstrapAi(deps: BootstrapAiDeps): BootstrapAiResult {
   const buildProviderOptionsFactory =
     (providerKind: AgentProviderKind): ProviderOptionsFactory =>
     ({ mode }) => {
+      if (providerKind === 'pi-agent') {
+        return { getApiKey: createPiAgentApiKeyResolver() };
+      }
+
       if (providerKind === 'claude') {
         if (mode === 'extract') {
           return {
@@ -174,10 +185,26 @@ export function bootstrapAi(deps: BootstrapAiDeps): BootstrapAiResult {
 
   const resolveBuilderRuntime = (): BuilderRuntimeConfig => {
     const agentConfig = resolveBuilderConfig(deps.workspace);
+    let model: unknown = agentConfig.model;
+
+    if (agentConfig.provider === 'pi-agent') {
+      const parsed = parsePiAgentModel(agentConfig.model);
+      const resolvedProvider = parsed?.provider ?? DEFAULT_PI_AGENT_MODEL_PROVIDER;
+      const modelName = parsed?.model ?? DEFAULT_PI_AGENT_MODEL;
+      try {
+        model = getPiAgentModel(resolvedProvider as never, modelName as never);
+      } catch {
+        // getModel threw — fall through to default
+      }
+      if (!model) {
+        model = getPiAgentModel(DEFAULT_PI_AGENT_MODEL_PROVIDER as never, DEFAULT_PI_AGENT_MODEL as never);
+      }
+    }
+
     return {
       agentProvider: requireBuilderProvider(providerRegistry, agentConfig.provider),
       providerKind: agentConfig.provider,
-      model: agentConfig.model,
+      model,
       providerOptionsFactory: buildProviderOptionsFactory(agentConfig.provider),
     };
   };

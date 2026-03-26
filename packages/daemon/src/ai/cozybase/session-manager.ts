@@ -27,6 +27,7 @@ import { CozyBaseSession } from './session';
 import { TaskRegistry, type EnqueueTaskInput } from './task-registry';
 import { buildCozyBaseCodexMcpServerConfig } from '../codex-mcp-config';
 import { buildClaudeSdkLoggingOptions } from '../claude-sdk-logging';
+import { createPiAgentApiKeyResolver } from '@cozybase/pi-agent';
 
 export interface CozyBaseSessionManagerConfig {
   workspace: Workspace;
@@ -101,6 +102,20 @@ export class CozyBaseSessionManager {
             permissionMode: 'acceptEdits',
             settingSources: ['project'],
             ...buildClaudeSdkLoggingOptions('cozybase'),
+          };
+        }
+
+        if (providerKind === 'pi-agent') {
+          const actions = getCozyBaseActions();
+          const nativeTools = actions.map((action) => ({
+            name: action.name,
+            description: action.description,
+            schema: action.schema,
+            execute: (input: unknown) => action.execute(this.actionContext, input as never),
+          }));
+          return {
+            getApiKey: createPiAgentApiKeyResolver(),
+            nativeTools,
           };
         }
 

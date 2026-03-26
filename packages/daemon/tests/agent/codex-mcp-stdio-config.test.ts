@@ -106,15 +106,19 @@ mock.module('@cozybase/ai-runtime', () => {
     projectHistoryFromSnapshot,
     CodexProvider: StubCodexProvider,
     ClaudeCodeProvider: StubClaudeProvider,
-    PiAgentCoreProvider: class {
-      kind = 'pi-agent-core';
+    PiAgentProvider: class {
+      kind = 'pi-agent';
       capabilities = {
         toolModes: ['native', 'none'],
         supportsResume: true,
-        supportsWorkingDirectory: false,
+        supportsWorkingDirectory: true,
         supportsContextTransform: true,
         supportsHistoryProjection: true,
       };
+      createQuery(config: unknown) {
+        capturedConfigs.push(config);
+        return new StubAgentQuery();
+      }
       async createSession() {
         return {
           async prompt() {},

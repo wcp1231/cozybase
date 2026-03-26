@@ -12,14 +12,6 @@ interface AgentConfig {
   model: string;
 }
 
-interface AdvancedAgentMeta extends AgentMeta {
-  modelProviders: string[];
-}
-
-interface AdvancedAgentConfig extends AgentConfig {
-  modelProvider: string | null;
-}
-
 interface ProviderOption {
   value: string;
   disabled: boolean;
@@ -66,38 +58,36 @@ interface AgentSettingsBundle {
     meta: AgentMeta;
   };
   operator: {
-    data: AdvancedAgentConfig;
-    meta: AdvancedAgentMeta;
+    data: AgentConfig;
+    meta: AgentMeta;
   };
   cozybase: {
-    data: AdvancedAgentConfig;
-    meta: AdvancedAgentMeta;
+    data: AgentConfig;
+    meta: AgentMeta;
   };
 }
 
 type AgentKind = keyof AgentSettingsBundle;
 
-interface AgentSettingsCardProps<TConfig extends AgentConfig> {
+interface AgentSettingsCardProps {
   title: string;
   description: string;
   providerDescription: string;
   modelDescription: string;
-  config: TConfig;
-  meta: AgentMeta | AdvancedAgentMeta;
+  config: AgentConfig;
+  meta: AgentMeta;
   saving: boolean;
   saveSuccess: boolean;
   error: string | null;
   onProviderChange: (provider: string) => void;
   onModelChange: (model: string) => void;
-  onModelProviderChange?: (modelProvider: string) => void;
-  onModelInputChange?: (value: string) => void;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   'claude-code': 'Claude Code',
-  'pi-agent-core': 'PI Agent',
+  'pi-agent': 'PI Agent',
 };
 
 const SETTINGS_TABS: SettingsTab[] = [
@@ -125,10 +115,10 @@ export function SettingsPage() {
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [builderConfig, setBuilderConfig] = useState<AgentConfig | null>(null);
   const [builderMeta, setBuilderMeta] = useState<AgentMeta | null>(null);
-  const [operatorConfig, setOperatorConfig] = useState<AdvancedAgentConfig | null>(null);
-  const [operatorMeta, setOperatorMeta] = useState<AdvancedAgentMeta | null>(null);
-  const [cozybaseConfig, setCozybaseConfig] = useState<AdvancedAgentConfig | null>(null);
-  const [cozybaseMeta, setCozybaseMeta] = useState<AdvancedAgentMeta | null>(null);
+  const [operatorConfig, setOperatorConfig] = useState<AgentConfig | null>(null);
+  const [operatorMeta, setOperatorMeta] = useState<AgentMeta | null>(null);
+  const [cozybaseConfig, setCozybaseConfig] = useState<AgentConfig | null>(null);
+  const [cozybaseMeta, setCozybaseMeta] = useState<AgentMeta | null>(null);
   const [agentLoading, setAgentLoading] = useState(true);
   const [savingBuilder, setSavingBuilder] = useState(false);
   const [savingOperator, setSavingOperator] = useState(false);
@@ -283,13 +273,13 @@ export function SettingsPage() {
     }
   }
 
-  async function saveSettings<TConfig extends AgentConfig, TMeta extends AgentMeta | AdvancedAgentMeta>(
+  async function saveSettings(
     kind: AgentKind,
-    updates: Partial<TConfig>,
+    updates: Partial<AgentConfig>,
     setSaving: Dispatch<SetStateAction<boolean>>,
     setSaveSuccess: Dispatch<SetStateAction<boolean>>,
-    setConfig: Dispatch<SetStateAction<TConfig | null>>,
-    setMeta: Dispatch<SetStateAction<TMeta | null>>,
+    setConfig: Dispatch<SetStateAction<AgentConfig | null>>,
+    setMeta: Dispatch<SetStateAction<AgentMeta | null>>,
   ) {
     setSaving(true);
     setSaveSuccess(false);
@@ -306,8 +296,8 @@ export function SettingsPage() {
       }
 
       const json = await res.json() as { data: AgentSettingsBundle };
-      setConfig(json.data[kind].data as TConfig);
-      setMeta(json.data[kind].meta as TMeta);
+      setConfig(json.data[kind].data);
+      setMeta(json.data[kind].meta);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
@@ -347,7 +337,7 @@ export function SettingsPage() {
   function handleBuilderProviderChange(provider: string) {
     if (!builderMeta) return;
     const models = builderMeta.models[provider] ?? [];
-    void saveSettings<AgentConfig, AgentMeta>(
+    void saveSettings(
       'builder',
       { provider, model: models[0] ?? '' },
       setSavingBuilder,
@@ -358,7 +348,7 @@ export function SettingsPage() {
   }
 
   function handleBuilderModelChange(model: string) {
-    void saveSettings<AgentConfig, AgentMeta>(
+    void saveSettings(
       'builder',
       { model },
       setSavingBuilder,
@@ -371,25 +361,9 @@ export function SettingsPage() {
   function handleOperatorProviderChange(provider: string) {
     if (!operatorMeta) return;
     const models = operatorMeta.models[provider] ?? [];
-    void saveSettings<AdvancedAgentConfig, AdvancedAgentMeta>(
+    void saveSettings(
       'operator',
-      {
-        provider,
-        modelProvider: provider === 'pi-agent-core' ? operatorMeta.modelProviders[0] ?? 'anthropic' : null,
-        model: provider === 'pi-agent-core' ? 'claude-sonnet-4-20250514' : (models[0] ?? ''),
-      },
-      setSavingOperator,
-      setOperatorSaveSuccess,
-      setOperatorConfig,
-      setOperatorMeta,
-    );
-  }
-
-  function handleOperatorModelProviderChange(modelProvider: string) {
-    if (!operatorConfig) return;
-    void saveSettings<AdvancedAgentConfig, AdvancedAgentMeta>(
-      'operator',
-      { modelProvider, model: operatorConfig.model },
+      { provider, model: models[0] ?? '' },
       setSavingOperator,
       setOperatorSaveSuccess,
       setOperatorConfig,
@@ -398,7 +372,7 @@ export function SettingsPage() {
   }
 
   function handleOperatorModelChange(model: string) {
-    void saveSettings<AdvancedAgentConfig, AdvancedAgentMeta>(
+    void saveSettings(
       'operator',
       { model },
       setSavingOperator,
@@ -411,7 +385,7 @@ export function SettingsPage() {
   function handleCozybaseProviderChange(provider: string) {
     if (!cozybaseMeta) return;
     const models = cozybaseMeta.models[provider] ?? [];
-    void saveSettings<AdvancedAgentConfig, AdvancedAgentMeta>(
+    void saveSettings(
       'cozybase',
       { provider, model: models[0] ?? '' },
       setSavingCozybase,
@@ -422,7 +396,7 @@ export function SettingsPage() {
   }
 
   function handleCozybaseModelChange(model: string) {
-    void saveSettings<AdvancedAgentConfig, AdvancedAgentMeta>(
+    void saveSettings(
       'cozybase',
       { model },
       setSavingCozybase,
@@ -667,8 +641,6 @@ export function SettingsPage() {
                     error={agentError}
                     onProviderChange={handleOperatorProviderChange}
                     onModelChange={handleOperatorModelChange}
-                    onModelProviderChange={handleOperatorModelProviderChange}
-                    onModelInputChange={(value) => setOperatorConfig((prev) => (prev ? { ...prev, model: value } : prev))}
                   />
                 </div>
               ) : null
@@ -794,7 +766,7 @@ function OpenClawStatusCard({
   );
 }
 
-function AgentSettingsCard<TConfig extends AgentConfig>({
+function AgentSettingsCard({
   title,
   description,
   providerDescription,
@@ -806,18 +778,9 @@ function AgentSettingsCard<TConfig extends AgentConfig>({
   error,
   onProviderChange,
   onModelChange,
-  onModelProviderChange,
-  onModelInputChange,
-}: AgentSettingsCardProps<TConfig>) {
+}: AgentSettingsCardProps) {
   const providerOptions = buildProviderOptions(meta.providers, meta.models);
   const models = meta.models[config.provider] ?? [];
-  const showPiCompatFields =
-    config.provider === 'pi-agent-core'
-    && 'modelProviders' in meta
-    && Array.isArray(meta.modelProviders)
-    && typeof onModelProviderChange === 'function'
-    && typeof onModelInputChange === 'function';
-  const advancedConfig = config as unknown as AdvancedAgentConfig;
 
   return (
     <section className="rounded-2xl border border-[#E2E8F0] bg-white">
@@ -877,90 +840,44 @@ function AgentSettingsCard<TConfig extends AgentConfig>({
           </div>
         </div>
 
-        {showPiCompatFields ? (
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-[#334155]">
-                模型提供方
-              </label>
-              <div className="relative">
-                <select
-                  value={advancedConfig.modelProvider ?? ''}
-                  disabled={saving}
-                  onChange={(e) => onModelProviderChange(e.target.value)}
-                  className={`h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-white px-3 pr-8 text-sm text-[#334155] outline-none transition-colors focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5] ${saving ? 'opacity-60' : ''}`}
-                >
-                  {meta.modelProviders.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-[#334155]">
-                模型
-              </label>
-              <input
-                value={config.model}
-                disabled={saving}
-                onChange={(e) => onModelInputChange(e.target.value)}
-                onBlur={() => onModelChange(config.model)}
-                className={`h-10 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm text-[#334155] outline-none transition-colors focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5] ${saving ? 'opacity-60' : ''}`}
-              />
-              <p className="m-0 text-xs text-[#94A3B8]">
-                PI Agent 兼容路径使用自由模型字符串，由对应 model provider 解析。
-              </p>
-            </div>
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-[#334155]">
+            模型
+          </label>
+          <p className="m-0 text-xs text-[#94A3B8]">
+            {modelDescription}
+          </p>
+          <div className="relative">
+            <select
+              value={config.model}
+              disabled={saving}
+              onChange={(e) => onModelChange(e.target.value)}
+              className={`h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-white px-3 pr-8 text-sm text-[#334155] outline-none transition-colors focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5] ${saving ? 'opacity-60' : ''}`}
+            >
+              {models.map((model) => (
+                <option key={model} value={model}>
+                  {model}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
           </div>
-        ) : (
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-[#334155]">
-              模型
-            </label>
-            <p className="m-0 text-xs text-[#94A3B8]">
-              {modelDescription}
-            </p>
-            <div className="relative">
-              <select
-                value={config.model}
-                disabled={saving}
-                onChange={(e) => onModelChange(e.target.value)}
-                className={`h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-white px-3 pr-8 text-sm text-[#334155] outline-none transition-colors focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5] ${saving ? 'opacity-60' : ''}`}
-              >
-                {models.map((model) => (
-                  <option key={model} value={model}>
-                    {model}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </section>
   );
 }
 
-function buildProviderOptions(
+export function buildProviderOptions(
   providers: string[],
   models: Record<string, string[]>,
 ): ProviderOption[] {
-  const ordered = [...providers];
-  if (!ordered.includes('pi-agent-core')) {
-    ordered.push('pi-agent-core');
-  }
-
-  return ordered.map((value) => ({
+  return providers.map((value) => ({
     value,
-    disabled: value === 'pi-agent-core',
+    disabled: (models[value]?.length ?? 0) === 0,
     helperText:
-      value === 'pi-agent-core'
-        ? '即将支持'
+      (models[value]?.length ?? 0) === 0
+        ? '不可用，缺少凭据'
         : `${models[value]?.length ?? 0} 个模型可用`,
   }));
 }
